@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Kaohsiung Shelter Dashboard | 高雄收容所即時儀表板</title>
+<style>
+:root{--bg:#fbf7f2;--card:#ffffff;--ink:#2b2622;--soft:#6f655c;--line:#eadfd2;--accent:#c4572f;--bar:#e9a98f}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1815;--card:#26221e;--ink:#f3ece4;--soft:#b3a79b;--line:#3a342e;--accent:#ec8a64;--bar:#b86a4c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","Noto Sans TC",sans-serif;line-height:1.5}
+.wrap{max-width:960px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:1.7rem;margin:0 0 4px}
+.sub{color:var(--soft);margin:0 0 6px}
+.live{display:inline-block;font-size:.85rem;color:var(--soft);margin-bottom:20px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3aa06a;margin-right:6px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.big{font-size:2.3rem;font-weight:700;line-height:1.1}
+.label{color:var(--soft);font-size:.9rem;margin-top:4px}
+h2{font-size:1.15rem;margin:28px 0 10px}
+.row{display:grid;grid-template-columns:minmax(120px,210px) 1fr 70px;gap:10px;align-items:center;margin:8px 0;font-size:.92rem}
+.track{background:var(--line);border-radius:6px;height:14px;overflow:hidden}
+.fill{height:100%;background:var(--bar);border-radius:6px}
+.num{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+.friends{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.friend img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--line);display:block}
+.friend .t{font-weight:600;margin-top:8px}
+.friend .m{color:var(--soft);font-size:.85rem}
+.note{color:var(--soft);font-size:.85rem}
+.err{background:#fde8e1;color:#7a2b12;border-radius:10px;padding:14px 16px}
+footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--soft);font-size:.88rem}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐾 Kaohsiung Shelter Dashboard</h1>
+  <p class="sub">高雄市收容所即時儀表板 · Are stray pets in Kaohsiung getting enough support?</p>
+  <div class="live" id="live"><span class="dot"></span>Loading live data from the government… / 讀取最新資料中…</div>
+  <div id="app"></div>
+  <footer>
+    <p>Data: <a href="https://data.moa.gov.tw/Service/OpenData/TransService.aspx?UnitId=QcbUEzN6E6DL&amp;IsTransData=1">Council of Agriculture, animal adoption open data (動物認領養)</a>, fetched live in your browser each time you open this page. “Waiting” = days since the animal was listed for adoption. Animals without a listing date are left out of the waiting-time averages.</p>
+    <p>Looking for the April 2026 snapshot story? <a href="presentation_taiwan_animals_v4.html">Open the presentation / 簡報</a>. That one is a fixed snapshot; this page is live.</p>
+    <p>Inspired by Puddin, my 14-year-old cat. 🐱 · Tamara 候旦妮</p>
+  </footer>
+</div>
+<script>
+var API = "https://data.moa.gov.tw/Service/OpenData/TransService.aspx?UnitId=QcbUEzN6E6DL&IsTransData=1";
+var APRIL = {kh: 291, nat: 1020};
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function fmt(n) { return Math.round(n).toLocaleString("en-US"); }
+function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return a.length ? s / a.length : 0; }
+function statCard(big, label, sub) { var c = el("div", "card"); c.appendChild(el("div", "big", big)); c.appendChild(el("div", "label", label)); if (sub) c.appendChild(el("div", "note", sub)); return c; }
+function render(data) {
+  var now = Date.now();
+  data.forEach(function (x) { var t = new Date(x.animal_opendate).getTime(); x.days = isNaN(t) ? null : Math.floor((now - t) / 864e5); });
+  var valid = data.filter(function (x) { return x.days !== null && x.days >= 0; });
+  var kh = valid.filter(function (x) { return (x.animal_place || "").indexOf("高雄") >= 0; });
+  var khAll = data.filter(function (x) { return (x.animal_place || "").indexOf("高雄") >= 0; });
+  var khMean = mean(kh.map(function (x) { return x.days; }));
+  var natMean = mean(valid.map(function (x) { return x.days; }));
+  var latest = data.map(function (x) { return x.cDate || ""; }).sort().pop();
+  document.getElementById("live").innerHTML = '<span class="dot"></span>';
+  document.getElementById("live").appendChild(document.createTextNode("Live · data updated " + latest + " · page loaded " + new Date().toLocaleString()));
+  var app = document.getElementById("app"); app.innerHTML = "";
+  var grid = el("div", "grid");
+  grid.appendChild(statCard(fmt(khMean) + " days", "Average wait in Kaohsiung 高雄平均等待天數", "April 2026 snapshot: " + APRIL.kh + " days"));
+  grid.appendChild(statCard(fmt(natMean) + " days", "National average 全國平均等待天數", "April 2026 snapshot: " + fmt(APRIL.nat) + " days"));
+  grid.appendChild(statCard(fmt(khAll.length), "Animals in Kaohsiung shelters 高雄收容中動物", "Out of " + fmt(data.length) + " nationwide"));
+  app.appendChild(grid);
+  var dogs = khAll.filter(function (x) { return x.animal_kind === "狗"; }).length;
+  var cats = khAll.filter(function (x) { return x.animal_kind === "貓"; }).length;
+  app.appendChild(el("h2", null, "Who is waiting in Kaohsiung? 高雄收容中的動物"));
+  [["Dogs 狗", dogs], ["Cats 貓", cats], ["Other 其他", khAll.length - dogs - cats]].forEach(function (k) {
+    var r = el("div", "row"); r.appendChild(el("div", null, k[0]));
+    var tr = el("div", "track"); var f = el("div", "fill"); f.style.width = (khAll.length ? (k[1] / khAll.length * 100) : 0) + "%";
+    tr.appendChild(f); r.appendChild(tr); r.appendChild(el("div", "num", fmt(k[1]))); app.appendChild(r);
+  });
+  app.appendChild(el("h2", null, "By shelter 各收容所"));
+  var by = {};
+  kh.forEach(function (x) { var n = (x.shelter_name || x.animal_place || "?").trim(); (by[n] = by[n] || []).push(x.days); });
+  var names = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
+  var maxN = names.length ? by[names[0]].length : 1;
+  names.forEach(function (n) {
+    var r = el("div", "row"); r.appendChild(el("div", null, n));
+    var tr = el("div", "track"); var f = el("div", "fill"); f.style.width = (by[n].length / maxN * 100) + "%";
+    tr.appendChild(f); r.appendChild(tr); r.appendChild(el("div", "num", by[n].length + " · " + fmt(mean(by[n])) + "d")); app.appendChild(r);
+  });
+  app.appendChild(el("p", "note", "Right column: animals with a listing date · average days waiting. 右欄：有登記日期的隻數 · 平均等待天數"));
+  app.appendChild(el("h2", null, "Hall of Forgotten Friends 等最久的朋友"));
+  function top(kind, n) { return kh.filter(function (x) { return x.animal_kind === kind && x.album_file; }).sort(function (a, b) { return b.days - a.days; }).slice(0, n); }
+  var friends = top("狗", 3).concat(top("貓", 1));
+  var fg = el("div", "friends");
+  friends.forEach(function (x) {
+    var c = el("div", "card friend"); var img = document.createElement("img");
+    img.loading = "lazy"; img.alt = "Photo of animal " + x.animal_id; img.referrerPolicy = "no-referrer"; img.src = x.album_file;
+    c.appendChild(img);
+    c.appendChild(el("div", "t", fmt(x.days) + " days waiting (" + (x.days / 365).toFixed(1) + " years)"));
+    c.appendChild(el("div", "m", (x.animal_kind === "狗" ? "🐕 " : "🐱 ") + (x.animal_Variety || "").trim() + " · " + x.animal_bodytype + " · " + x.animal_age));
+    c.appendChild(el("div", "m", (x.shelter_name || "").trim() + (x.shelter_tel ? " · " + x.shelter_tel : "")));
+    fg.appendChild(c);
+  });
+  app.appendChild(fg);
+  app.appendChild(el("p", "note", "Longest-waiting animals that have a photo. Some may be marked not yet open for adoption. 等待最久且有照片的動物；部分可能尚未開放認養。"));
+}
+fetch(API).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(render).catch(function (e) {
+  document.getElementById("live").textContent = "";
+  document.getElementById("app").appendChild(el("div", "err", "Could not load live data right now (" + e.message + "). Please try again later. 暫時無法讀取最新資料，請稍後再試。"));
+});
+</script>
+</body>
+</html>
