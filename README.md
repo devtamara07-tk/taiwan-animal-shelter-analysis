@@ -18,6 +18,8 @@ This project analyzes Taiwan's animal shelter system using multiple government o
 
 👉 [Click here to view the presentation](https://devtamara07-tk.github.io/taiwan-animal-shelter-analysis/presentation_taiwan_animals_v4.html)
 
+📈 **Live dashboard / 即時儀表板:** [Open the live dashboard](https://devtamara07-tk.github.io/taiwan-animal-shelter-analysis/live_dashboard.html). It pulls today's government data every time you open it. The presentation above is a fixed snapshot from April 2026. 簡報為 2026 年 4 月的快照，儀表板每次開啟都會讀取最新資料。
+
 ---
 
 ## 📡 資料來源 / Data Sources
